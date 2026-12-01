@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Лист на отправку</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>*{box-sizing:border-box}html,body{margin:0;padding:0}</style>
+</head>
+<body>
+<style>
+  :root {
+    --bg: #F2F4F7;
+    --surface: #FFFFFF;
+    --surface-2: #E9EDF2;
+    --ink: #0F151B;
+    --muted: #5A6775;
+    --line: #D3DAE3;
+    --line-strong: #0F151B;
+    --sdek: #1E52C8;
+    --sdek-soft: #E4EBFB;
+    --ber: #B35A06;
+    --ber-soft: #FBEDDD;
+    --ok: #15713F;
+    --ok-soft: #E0F0E7;
+    --warn: #A62F0B;
+    --warn-soft: #FBE7E0;
+    --shadow: 0 1px 0 rgba(15,21,27,.06), 0 8px 24px -16px rgba(15,21,27,.35);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0C1116;
+      --surface: #151C24;
+      --surface-2: #1E2731;
+      --ink: #E8EEF5;
+      --muted: #8E9CAB;
+      --line: #27323D;
+      --line-strong: #46566A;
+      --sdek: #6A9BFF;
+      --sdek-soft: #17253F;
+      --ber: #E59341;
+      --ber-soft: #33240F;
+      --ok: #52C98A;
+      --ok-soft: #12291D;
+      --warn: #FF8A63;
+      --warn-soft: #30160E;
+      --shadow: 0 1px 0 rgba(0,0,0,.4), 0 10px 28px -18px rgba(0,0,0,.9);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0C1116; --surface: #151C24; --surface-2: #1E2731; --ink: #E8EEF5;
+    --muted: #8E9CAB; --line: #27323D; --line-strong: #46566A;
+    --sdek: #6A9BFF; --sdek-soft: #17253F; --ber: #E59341; --ber-soft: #33240F;
+    --ok: #52C98A; --ok-soft: #12291D; --warn: #FF8A63; --warn-soft: #30160E;
+    --shadow: 0 1px 0 rgba(0,0,0,.4), 0 10px 28px -18px rgba(0,0,0,.9);
+  }
+  :root[data-theme="light"] {
+    --bg: #F2F4F7; --surface: #FFFFFF; --surface-2: #E9EDF2; --ink: #0F151B;
+    --muted: #5A6775; --line: #D3DAE3; --line-strong: #0F151B;
+    --sdek: #1E52C8; --sdek-soft: #E4EBFB; --ber: #B35A06; --ber-soft: #FBEDDD;
+    --ok: #15713F; --ok-soft: #E0F0E7; --warn: #A62F0B; --warn-soft: #FBE7E0;
+    --shadow: 0 1px 0 rgba(15,21,27,.06), 0 8px 24px -16px rgba(15,21,27,.35);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.45;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .wrap {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 0 140px;
+    min-height: 100vh;
+    background: var(--bg);
+  }
+
+  .label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ---------- шапка ---------- */
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--surface);
+    border-bottom: 2px solid var(--line-strong);
+    padding: 14px 18px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .top-mark {
+    width: 40px; height: 40px;
+    flex: none;
+    display: grid; place-items: center;
+    border-radius: 10px;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: .04em;
+    background: var(--sdek-soft);
+    color: var(--sdek);
+  }
+  .top-mark.ber { background: var(--ber-soft); color: var(--ber); }
+  .top-title { font-weight: 750; font-size: 17px; line-height: 1.2; }
+  .top-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .top-count { margin-left: auto; text-align: right; }
+  .top-count b { font-size: 19px; font-weight: 800; }
+
+  /* ---------- экраны ---------- */
+  .screen { display: none; padding: 20px 18px 0; }
+  .screen.on { display: block; animation: rise .22s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .screen.on { animation: none; } }
+
+  .hed {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    text-wrap: balance;
+    margin: 6px 0 6px;
+  }
+  .sub { color: var(--muted); font-size: 15px; margin: 0 0 22px; }
+
+  /* ---------- выбор направления ---------- */
+  .tabs { display: grid; gap: 14px; }
+  .tab {
+    appearance: none;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 22px 20px;
+    border: 2px solid var(--line-strong);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    font: inherit;
+  }
+  .tab:active { transform: translateY(1px); }
+  .tab-code {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--sdek-soft);
+    color: var(--sdek);
+  }
+  .tab.ber .tab-code { background: var(--ber-soft); color: var(--ber); }
+  .tab-what { font-weight: 650; }
+  .tab-when { font-size: 14px; color: var(--muted); }
+
+  .hint {
+    margin-top: 26px;
+    padding: 14px 16px;
+    border-left: 3px solid var(--line-strong);
+    background: var(--surface-2);
+    font-size: 14px;
+    color: var(--muted);
+    border-radius: 0 8px 8px 0;
+  }
+
+  /* ---------- количество паллет ---------- */
+  .bigq {
+    background: var(--surface);
+    border: 2px solid var(--line-strong);
+    border-radius: 14px;
+    padding: 26px 20px;
+    text-align: center;
+    box-shadow: var(--shadow);
+  }
+  .bigq-n { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -.03em; }
+  .bigq-u { font-size: 15px; color: var(--muted); margin-top: 6px; }
+  .btn-row { display: grid; gap: 12px; margin-top: 18px; }
+  .btn {
+    appearance: none;
+    font: inherit;
+    font-weight: 750;
+    padding: 18px;
+    border-radius: 12px;
+    border: 2px solid var(--line-strong);
+    background: var(--ink);
+    color: var(--bg);
+    cursor: pointer;
+  }
+  .btn.ghost { background: var(--surface); color: var(--ink); }
+  .btn:active { transform: translateY(1px); }
+  .btn[disabled] { opacity: .4; cursor: not-allowed; transform: none; }
+
+  .stepper { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 16px; }
+  .step-btn {
+    appearance: none; font: inherit;
+    width: 56px; height: 56px;
+    font-size: 26px; font-weight: 700;
+    border-radius: 12px;
+    border: 2px solid var(--line-strong);
+    background: var(--surface); color: var(--ink);
+    cursor: pointer;
+  }
+
+  /* ---------- таблица ---------- */
+  .cols {
+    display: grid;
+    grid-template-columns: 46px 1fr 1fr 38px;
+    gap: 10px;
+    padding: 0 4px 8px;
+  }
+  .cols span:nth-child(2), .cols span:nth-child(3) { padding-left: 4px; }
+
+  .rows { display: grid; gap: 10px; }
+  .row {
+    display: grid;
+    grid-template-columns: 46px 1fr 1fr 38px;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .row-x {
+    appearance: none;
+    font: inherit;
+    font-size: 20px;
+    line-height: 1;
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+    padding: 0;
+  }
+  .row-x:active { transform: translateY(1px); }
+  .row-x.ask {
+    border-color: var(--warn);
+    background: var(--warn-soft);
+    color: var(--warn);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .04em;
+  }
+
+  .addrow {
+    appearance: none; font: inherit; font-weight: 750;
+    width: 100%;
+    margin-top: 10px;
+    padding: 14px;
+    border: 2px dashed var(--line-strong);
+    border-radius: 12px;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .row-n {
+    display: grid; place-items: center;
+    border-radius: 10px;
+    background: var(--surface-2);
+    font-weight: 800;
+    font-size: 19px;
+    color: var(--muted);
+  }
+  .row.full .row-n { background: var(--ok-soft); color: var(--ok); }
+  .cell { position: relative; }
+  .cell input {
+    width: 100%;
+    font: inherit;
+    font-size: 24px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding: 16px 12px 16px 14px;
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--ink);
+    text-align: left;
+  }
+  .cell input::placeholder { color: var(--line); font-weight: 600; }
+  .cell input:focus {
+    outline: none;
+    border-color: var(--sdek);
+    box-shadow: 0 0 0 4px var(--sdek-soft);
+  }
+  body.ber .cell input:focus { border-color: var(--ber); box-shadow: 0 0 0 4px var(--ber-soft); }
+  .cell .unit {
+    position: absolute;
+    right: 11px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  /* ---------- бэги ---------- */
+  .bags { margin-top: 22px; display: grid; gap: 12px; }
+  .bag {
+    border: 2px solid var(--line-strong);
+    border-radius: 12px;
+    background: var(--surface);
+    padding: 14px;
+  }
+  .bag-top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .bag-name { font-weight: 800; letter-spacing: .06em; text-transform: uppercase; font-size: 14px; }
+  .bag-del {
+    margin-left: auto; appearance: none; font: inherit;
+    border: 0; background: none; color: var(--muted);
+    font-size: 14px; cursor: pointer; padding: 4px 6px;
+  }
+  .bag-grid { display: grid; gap: 10px; }
+  .bag-dims { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .bag-dims .cell input { font-size: 20px; padding: 14px 10px; text-align: center; }
+  .dims-cap { font-size: 12px; color: var(--muted); margin-top: -2px; }
+
+  .addbag {
+    appearance: none; font: inherit; font-weight: 750;
+    width: 100%;
+    padding: 16px;
+    border: 2px dashed var(--line-strong);
+    border-radius: 12px;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  /* ---------- нижняя панель ---------- */
+  .bottom {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 30;
+    background: var(--surface);
+    border-top: 2px solid var(--line-strong);
+    padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+  }
+  .bottom-in { max-width: 480px; margin: 0 auto; display: flex; align-items: center; gap: 14px; }
+  .bottom-sum { font-size: 13px; color: var(--muted); line-height: 1.3; }
+  .bottom-sum b { color: var(--ink); font-size: 16px; font-variant-numeric: tabular-nums; }
+  .bottom .btn { flex: none; padding: 16px 26px; margin-left: auto; }
+  .saved { font-size: 12px; color: var(--ok); font-weight: 700; opacity: 0; transition: opacity .2s; }
+  .saved.show { opacity: 1; }
+  .miss { display: none; font-size: 13px; color: var(--warn); font-weight: 750; }
+  .miss.show { display: block; }
+  .bottom .btn.wait { background: var(--surface); color: var(--muted); border-color: var(--line); }
+
+  @keyframes flash {
+    0%, 100% { box-shadow: 0 0 0 0 var(--warn-soft); border-color: var(--warn); }
+    50% { box-shadow: 0 0 0 6px var(--warn-soft); border-color: var(--warn); }
+  }
+  .cell input.flash { animation: flash .5s ease 2; }
+  @media (prefers-reduced-motion: reduce) {
+    .cell input.flash { animation: none; border-color: var(--warn); }
+  }
+
+  /* ---------- итоговый экран ---------- */
+  .chat { display: grid; gap: 12px; margin-top: 18px; }
+  .msg {
+    background: var(--surface);
+    border: 2px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 15px;
+  }
+  .msg .who { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .msg.bot { border-color: var(--line-strong); }
+  .msg.ok { background: var(--ok-soft); border-color: var(--ok); }
+  .msg.warn { background: var(--warn-soft); border-color: var(--warn); }
+  .react { margin-top: 10px; font-size: 18px; letter-spacing: 2px; }
+
+  .mock {
+    margin: 0;
+    padding: 10px 18px;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+  .foot { padding: 28px 18px 0; color: var(--muted); font-size: 13px; }
+  .foot b { color: var(--ink); }
+</style>
+
+<p class="mock">Макет · ничего никуда не отправляется</p>
+
+<div class="wrap">
+
+  <header class="top" id="top" hidden>
+    <div class="top-mark" id="topMark">SDEK</div>
+    <div>
+      <div class="top-title" id="topTitle">Лист на отправку</div>
+      <div class="top-sub" id="topSub">1 декабря</div>
+    </div>
+    <div class="top-count">
+      <div class="label">готово</div>
+      <b class="num" id="topCount">0 / 0</b>
+    </div>
+  </header>
+
+  <!-- ЭКРАН 1 -->
+  <section class="screen on" id="s1">
+    <h1 class="hed">Какой рейс?</h1>
+    <p class="sub">Сегодня собираются два. Нажмите свой — дальше всё будет только про него.</p>
+    <div class="tabs">
+      <button class="tab" type="button" data-dir="SDEK">
+        <span class="tab-code">SDEK</span>
+        <span>
+          <span class="tab-what">СДЭК · Москва</span><br>
+          <span class="tab-when num">1 декабря · 472 посылки</span>
+        </span>
+      </button>
+      <button class="tab ber" type="button" data-dir="BER">
+        <span class="tab-code">BER</span>
+        <span>
+          <span class="tab-what">Эконом · Амстердам</span><br>
+          <span class="tab-when num">1 декабря · 181 посылка</span>
+        </span>
+      </button>
+    </div>
+    <p class="hint">Рейсы бот подставляет сам из базы. Выбирать дату и писать названия паллет не нужно.</p>
+  </section>
+
+  <!-- ЭКРАН 2 -->
+  <section class="screen" id="s2">
+    <h1 class="hed">Сколько паллет?</h1>
+    <p class="sub">По базе собрано столько. Если на деле другое — поправьте.</p>
+    <div class="bigq">
+      <div class="bigq-n num" id="palN">10</div>
+      <div class="bigq-u">паллет</div>
+      <div class="stepper">
+        <button class="step-btn" type="button" id="minus" aria-label="меньше">−</button>
+        <span class="label">поправить</span>
+        <button class="step-btn" type="button" id="plus" aria-label="больше">+</button>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" type="button" id="toTable">Дальше</button>
+    </div>
+    <p class="hint">Число не окончательное: в таблице можно добавить паллету или убрать лишнюю, не теряя уже введённого. Бэги считать сейчас не надо — добавите внизу.</p>
+  </section>
+
+  <!-- ЭКРАН 3 -->
+  <section class="screen" id="s3">
+    <div class="cols label">
+      <span>№</span><span>вес</span><span>высота</span><span></span>
+    </div>
+    <div class="rows" id="rows"></div>
+    <button class="addrow" type="button" id="addRow">+ ПАЛЛЕТА</button>
+
+    <div class="bags" id="bags"></div>
+    <button class="addbag" type="button" id="addBag">+ БЭГ</button>
+
+    <p class="foot">Паллета всегда 48 × 40 дюймов — нужна только высота. У бэга три размера.<br>
+      Паллет стало больше или меньше — добавьте или уберите строку, остальные цифры останутся на месте.<br>
+      Можно заполнять по ходу сборки: введённое сохраняется само.</p>
+  </section>
+
+  <!-- ЭКРАН 4 -->
+  <section class="screen" id="s4">
+    <h1 class="hed">Лист ушёл</h1>
+    <p class="sub">Вот что происходит дальше в группе «Данные на отправку».</p>
+    <div class="chat">
+      <div class="msg">
+        <div class="who">склад</div>
+        Лист на отправку · SDEK · 1 декабря<br>
+        <span class="num" id="recap">10 паллет, 1 бэг</span>
+        <div class="react">👀</div>
+      </div>
+      <div class="msg bot ok" id="botOk">
+        <div class="who">Pochtoy Отправка</div>
+        ✅ Лист принят: <span class="num" id="okLine">10 паллет + 1 бэг, 1180 кг</span>. Спасибо!
+      </div>
+      <div class="msg bot warn">
+        <div class="who">Pochtoy Отправка · а так выглядит ошибка</div>
+        ⚠️ По паллете 3 товара на 178 кг, а вес стоит 150. Перевесьте, пожалуйста.
+      </div>
+    </div>
+    <p class="hint">Бот сверяет каждый вес с тем, что по базе лежит в этой паллете, — и говорит сразу, пока человек ещё у весов. Ожидаемый вес он не показывает специально: иначе цифру подгонят под подсказку.</p>
+    <div class="btn-row">
+      <button class="btn ghost" type="button" id="again">Пройти заново</button>
+    </div>
+  </section>
+
+</div>
+
+<div class="bottom" id="bottom" hidden>
+  <div class="bottom-in">
+    <div>
+      <div class="bottom-sum"><b class="num" id="sumKg">0</b> кг · <span class="num" id="sumPl">0 из 0</span></div>
+      <div class="saved" id="saved">сохранено</div>
+      <div class="miss" id="miss"></div>
+    </div>
+    <button class="btn wait" type="button" id="done">Готово</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var state = { dir: "SDEK", pallets: 10, bags: 0 };
+
+  var el = function (id) { return document.getElementById(id); };
+  var screens = { s1: el("s1"), s2: el("s2"), s3: el("s3"), s4: el("s4") };
+
+  function show(name) {
+    Object.keys(screens).forEach(function (k) { screens[k].classList.toggle("on", k === name); });
+    el("top").hidden = (name === "s1" || name === "s4");
+    el("bottom").hidden = (name !== "s3");
+    window.scrollTo(0, 0);
+  }
+
+  /* --- экран 1: направление --- */
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) {
+    b.addEventListener("click", function () {
+      state.dir = b.getAttribute("data-dir");
+      state.pallets = state.dir === "SDEK" ? 10 : 5;
+      document.body.classList.toggle("ber", state.dir === "BER");
+      el("topMark").textContent = state.dir;
+      el("topMark").classList.toggle("ber", state.dir === "BER");
+      el("topTitle").textContent = state.dir === "SDEK" ? "СДЭК · Москва" : "Эконом · Амстердам";
+      el("topSub").textContent = "1 декабря";
+      el("palN").textContent = state.pallets;
+      show("s2");
+    });
+  });
+
+  /* --- экран 2: число паллет --- */
+  el("minus").addEventListener("click", function () {
+    if (state.pallets > 1) { state.pallets--; el("palN").textContent = state.pallets; }
+  });
+  el("plus").addEventListener("click", function () {
+    if (state.pallets < 30) { state.pallets++; el("palN").textContent = state.pallets; }
+  });
+  el("toTable").addEventListener("click", function () { buildRows(); show("s3"); });
+
+  /* --- экран 3: таблица --- */
+  function cell(ph, unit, cls) {
+    return '<div class="cell">' +
+      '<input type="text" inputmode="decimal" enterkeyhint="next" placeholder="' + ph + '" class="' + cls + '">' +
+      '<span class="unit">' + unit + '</span></div>';
+  }
+
+  function rowHtml(i) {
+    return '<div class="row">' +
+      '<div class="row-n num">' + i + '</div>' +
+      cell("0,0", "КГ", "kg") +
+      cell("00", "IN", "inch") +
+      '<button class="row-x" type="button" aria-label="убрать паллету">×</button>' +
+      '</div>';
+  }
+
+  function buildRows() {
+    var html = "";
+    for (var i = 1; i <= state.pallets; i++) { html += rowHtml(i); }
+    el("rows").innerHTML = html;
+    wire();
+    update();
+  }
+
+  function renumberRows() {
+    Array.prototype.forEach.call(el("rows").querySelectorAll(".row"), function (r, i) {
+      r.querySelector(".row-n").textContent = i + 1;
+    });
+  }
+
+  /* добавить паллету — уже введённое остаётся на месте */
+  el("addRow").addEventListener("click", function () {
+    var d = document.createElement("div");
+    d.innerHTML = rowHtml(el("rows").querySelectorAll(".row").length + 1);
+    var row = d.firstChild;
+    el("rows").appendChild(row);
+    wire();
+    update();
+    row.querySelector("input").focus();
+  });
+
+  /* убрать паллету: пустую — сразу, заполненную — по переспросу */
+  var askTimer = null;
+  el("rows").addEventListener("click", function (e) {
+    var btn = e.target.closest(".row-x");
+    if (!btn) { return; }
+    var row = btn.closest(".row");
+    var empty = row.querySelector(".kg").value === "" && row.querySelector(".inch").value === "";
+
+    if (empty || btn.classList.contains("ask")) {
+      row.remove();
+      renumberRows();
+      update();
+      return;
+    }
+
+    clearTimeout(askTimer);
+    Array.prototype.forEach.call(el("rows").querySelectorAll(".row-x.ask"), function (b) {
+      b.classList.remove("ask");
+      b.textContent = "×";
+    });
+    btn.classList.add("ask");
+    btn.textContent = "убрать?";
+    askTimer = setTimeout(function () {
+      btn.classList.remove("ask");
+      btn.textContent = "×";
+    }, 3000);
+  });
+
+  el("addBag").addEventListener("click", function () {
+    state.bags++;
+    var d = document.createElement("div");
+    d.className = "bag";
+    d.innerHTML = '<div class="bag-top">' +
+      '<span class="bag-name">bag ' + state.bags + '</span>' +
+      '<button class="bag-del" type="button">убрать</button></div>' +
+      '<div class="bag-grid">' + cell("0,0", "КГ", "kg") +
+      '<div><div class="bag-dims">' +
+      cell("00", "", "inch") + cell("00", "", "inch") + cell("00", "", "inch") +
+      '</div><div class="dims-cap">длина · ширина · высота, дюймы</div></div></div>';
+    el("bags").appendChild(d);
+    d.querySelector(".bag-del").addEventListener("click", function () {
+      d.remove();
+      renumberBags();
+      wire();
+      update();
+    });
+    wire();
+    update();
+    d.querySelector("input").focus();
+  });
+
+  function renumberBags() {
+    var list = el("bags").querySelectorAll(".bag");
+    state.bags = list.length;
+    Array.prototype.forEach.call(list, function (b, i) {
+      b.querySelector(".bag-name").textContent = "bag " + (i + 1);
+    });
+  }
+
+  /* автопереход: вес → высота → следующая строка */
+  function wire() {
+    var inputs = Array.prototype.slice.call(document.querySelectorAll("#s3 input"));
+    inputs.forEach(function (inp, idx) {
+      if (inp.dataset.wired) { return; }
+      inp.dataset.wired = "1";
+
+      inp.addEventListener("input", function () {
+        inp.value = inp.value.replace(/[^0-9.,]/g, "");
+        // высота на паллетах всегда двузначная — перескакиваем сами
+        if (inp.classList.contains("inch") && inp.closest(".row") && inp.value.replace(/\D/g, "").length === 2) {
+          next(inp);
+        }
+        update();
+      });
+
+      inp.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); next(inp); }
+      });
+    });
+  }
+
+  function next(from) {
+    var all = Array.prototype.slice.call(document.querySelectorAll("#s3 input"));
+    var i = all.indexOf(from);
+    if (i > -1 && all[i + 1]) { all[i + 1].focus(); }
+    else { from.blur(); }
+  }
+
+  var savedTimer = null;
+  var missing = null;   // первое незаполненное поле: {input, text}
+
+  function update() {
+    var rows = Array.prototype.slice.call(document.querySelectorAll("#rows .row"));
+    var filled = 0, kg = 0;
+    missing = null;
+
+    rows.forEach(function (r, i) {
+      var kgInp = r.querySelector(".kg");
+      var inInp = r.querySelector(".inch");
+      var a = kgInp.value.replace(",", ".");
+      var b = inInp.value;
+      var ok = a !== "" && b !== "";
+      r.classList.toggle("full", ok);
+      if (ok) { filled++; }
+      if (a !== "") { kg += parseFloat(a) || 0; }
+      if (!missing && a === "") { missing = { input: kgInp, text: "Паллета " + (i + 1) + " — нет веса" }; }
+      else if (!missing && b === "") { missing = { input: inInp, text: "Паллета " + (i + 1) + " — нет высоты" }; }
+    });
+
+    var bagList = Array.prototype.slice.call(document.querySelectorAll("#bags .bag"));
+    bagList.forEach(function (b, i) {
+      var ins = Array.prototype.slice.call(b.querySelectorAll("input"));
+      kg += parseFloat((ins[0].value || "0").replace(",", ".")) || 0;
+      if (!missing) {
+        if (ins[0].value === "") { missing = { input: ins[0], text: "bag " + (i + 1) + " — нет веса" }; }
+        else if (ins.slice(1).some(function (x) { return x.value === ""; })) {
+          missing = { input: ins.slice(1).filter(function (x) { return x.value === ""; })[0],
+                      text: "bag " + (i + 1) + " — не все размеры" };
+        }
+      }
+    });
+
+    el("topCount").textContent = filled + " / " + rows.length;
+    el("sumPl").textContent = filled + " из " + rows.length + (bagList.length ? " + " + bagList.length + " бэг" : "");
+    el("sumKg").textContent = kg ? kg.toFixed(1).replace(".", ",") : "0";
+
+    var ready = rows.length > 0 && !missing;
+    el("done").classList.toggle("wait", !ready);
+    el("miss").classList.remove("show");
+
+    if (filled > 0) {
+      el("saved").classList.add("show");
+      clearTimeout(savedTimer);
+      savedTimer = setTimeout(function () { el("saved").classList.remove("show"); }, 1200);
+    }
+  }
+
+  /* не хватает цифры — ведём прямо к ней, а не глушим кнопку */
+  function pointAtMissing() {
+    var m = missing;
+    el("saved").classList.remove("show");
+    el("miss").textContent = "↓ " + m.text;
+    el("miss").classList.add("show");
+    m.input.scrollIntoView({ block: "center", behavior: "smooth" });
+    m.input.focus({ preventScroll: true });
+    m.input.classList.add("flash");
+    setTimeout(function () { m.input.classList.remove("flash"); }, 1100);
+  }
+
+  el("done").addEventListener("click", function () {
+    if (missing) { pointAtMissing(); return; }
+    var bags = document.querySelectorAll("#bags .bag").length;
+    var pal = el("rows").querySelectorAll(".row").length;
+    var kg = el("sumKg").textContent;
+    el("recap").textContent = pal + " паллет" + (bags ? ", " + bags + " бэг" : "") + ", " + kg + " кг";
+    el("okLine").textContent = pal + " паллет" + (bags ? " + " + bags + " бэг" : "") + ", " + kg + " кг";
+    show("s4");
+  });
+
+  el("again").addEventListener("click", function () {
+    el("bags").innerHTML = "";
+    state.bags = 0;
+    document.body.classList.remove("ber");
+    show("s1");
+  });
+})();
+</script>
+
+<script>
+(function(){
+  var tg = window.Telegram && window.Telegram.WebApp;
+  if (!tg) { return; }
+  tg.ready();
+  tg.expand();
+  // тема телеграма главнее системной
+  function theme(){ document.documentElement.setAttribute('data-theme', tg.colorScheme === 'dark' ? 'dark' : 'light'); }
+  theme();
+  tg.onEvent('themeChanged', theme);
+})();
+</script>
+</body>
+</html>
