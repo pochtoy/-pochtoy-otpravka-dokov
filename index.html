@@ -739,11 +739,39 @@
     setTimeout(function () { m.input.classList.remove("flash"); }, 1100);
   }
 
+  /* собрать заполненное в том виде, в каком его ждёт бот */
+  function sobrat() {
+    var chislo = function (v) {
+      var x = parseFloat(String(v).replace(",", "."));
+      return isFinite(x) ? x : null;
+    };
+    return {
+      napravlenie: state.dir,
+      pallety: Array.prototype.map.call(el("rows").querySelectorAll(".row"), function (r, i) {
+        return { n: i + 1, kg: chislo(r.querySelector(".kg").value), inch: chislo(r.querySelector(".inch").value) };
+      }),
+      begi: Array.prototype.map.call(document.querySelectorAll("#bags .bag"), function (b, i) {
+        var v = Array.prototype.map.call(b.querySelectorAll("input"), function (x) { return chislo(x.value); });
+        return { n: i + 1, kg: v[0], d: v[1], sh: v[2], v: v[3] };
+      })
+    };
+  }
+
   el("done").addEventListener("click", function () {
     if (missing) { pointAtMissing(); return; }
     var bags = document.querySelectorAll("#bags .bag").length;
     var pal = el("rows").querySelectorAll(".row").length;
     var kg = el("sumKg").textContent;
+
+    /* внутри телеграма — отдаём боту и закрываемся; в браузере — показываем, что было бы */
+    var tg = window.Telegram && window.Telegram.WebApp;
+    if (tg && typeof tg.sendData === "function") {
+      el("done").disabled = true;
+      el("done").textContent = "Отправляю…";
+      tg.sendData(JSON.stringify(sobrat()));
+      return;
+    }
+
     el("recap").textContent = pal + " паллет" + (bags ? ", " + bags + " бэг" : "") + ", " + kg + " кг";
     el("okLine").textContent = pal + " паллет" + (bags ? " + " + bags + " бэг" : "") + ", " + kg + " кг";
     show("s4");
@@ -764,10 +792,12 @@
   if (!tg) { return; }
   tg.ready();
   tg.expand();
-  // тема телеграма главнее системной
   function theme(){ document.documentElement.setAttribute('data-theme', tg.colorScheme === 'dark' ? 'dark' : 'light'); }
   theme();
   tg.onEvent('themeChanged', theme);
+  // плашку «Макет» внутри телеграма не показываем: это уже рабочая форма
+  var m = document.querySelector('.mock');
+  if (m) { m.remove(); }
 })();
 </script>
 </body>
