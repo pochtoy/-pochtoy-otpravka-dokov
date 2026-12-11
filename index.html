@@ -21,6 +21,8 @@
     --sdek-soft: #E4EBFB;
     --ber: #B35A06;
     --ber-soft: #FBEDDD;
+    --np: #126E63;
+    --np-soft: #DDF1EE;
     --ok: #15713F;
     --ok-soft: #E0F0E7;
     --warn: #A62F0B;
@@ -40,6 +42,8 @@
       --sdek-soft: #17253F;
       --ber: #E59341;
       --ber-soft: #33240F;
+      --np: #45C7B6;
+      --np-soft: #10302C;
       --ok: #52C98A;
       --ok-soft: #12291D;
       --warn: #FF8A63;
@@ -51,6 +55,7 @@
     --bg: #0C1116; --surface: #151C24; --surface-2: #1E2731; --ink: #E8EEF5;
     --muted: #8E9CAB; --line: #27323D; --line-strong: #46566A;
     --sdek: #6A9BFF; --sdek-soft: #17253F; --ber: #E59341; --ber-soft: #33240F;
+    --np: #45C7B6; --np-soft: #10302C;
     --ok: #52C98A; --ok-soft: #12291D; --warn: #FF8A63; --warn-soft: #30160E;
     --shadow: 0 1px 0 rgba(0,0,0,.4), 0 10px 28px -18px rgba(0,0,0,.9);
   }
@@ -116,6 +121,7 @@
     color: var(--sdek);
   }
   .top-mark.ber { background: var(--ber-soft); color: var(--ber); }
+  .top-mark.np { background: var(--np-soft); color: var(--np); }
   .top-title { font-weight: 750; font-size: 17px; line-height: 1.2; }
   .top-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
   .top-count { margin-left: auto; text-align: right; }
@@ -165,6 +171,7 @@
     color: var(--sdek);
   }
   .tab.ber .tab-code { background: var(--ber-soft); color: var(--ber); }
+  .tab.np .tab-code { background: var(--np-soft); color: var(--np); }
   .tab-what { font-weight: 650; }
   .tab-when { font-size: 14px; color: var(--muted); }
 
@@ -295,6 +302,7 @@
     box-shadow: 0 0 0 4px var(--sdek-soft);
   }
   body.ber .cell input:focus { border-color: var(--ber); box-shadow: 0 0 0 4px var(--ber-soft); }
+  body.np .cell input:focus { border-color: var(--np); box-shadow: 0 0 0 4px var(--np-soft); }
   .cell .unit {
     position: absolute;
     right: 11px; top: 50%;
@@ -415,7 +423,7 @@
   <!-- ЭКРАН 1 -->
   <section class="screen on" id="s1">
     <h1 class="hed">Какой рейс?</h1>
-    <p class="sub">Сегодня собираются два. Нажмите свой — дальше всё будет только про него.</p>
+    <p class="sub">Нажмите свой рейс — дальше всё будет только про него.</p>
     <div class="tabs">
       <button class="tab" type="button" data-dir="SDEK">
         <span class="tab-code">SDEK</span>
@@ -429,6 +437,13 @@
         <span>
           <span class="tab-what">Эконом · Амстердам</span><br>
           <span class="tab-when num">1 декабря · 181 посылка</span>
+        </span>
+      </button>
+      <button class="tab np" type="button" data-dir="NP">
+        <span class="tab-code">NP</span>
+        <span>
+          <span class="tab-what">Новая почта · Украина</span><br>
+          <span class="tab-when num">1 декабря · 1 посылка</span>
         </span>
       </button>
     </div>
@@ -529,11 +544,15 @@
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) {
     b.addEventListener("click", function () {
       state.dir = b.getAttribute("data-dir");
-      state.pallets = state.dir === "SDEK" ? 10 : 5;
+      // Новая почта пока возит по одной паллете — ставим 1, а не пять
+      state.pallets = state.dir === "SDEK" ? 10 : (state.dir === "NP" ? 1 : 5);
       document.body.classList.toggle("ber", state.dir === "BER");
+      document.body.classList.toggle("np", state.dir === "NP");
       el("topMark").textContent = state.dir;
       el("topMark").classList.toggle("ber", state.dir === "BER");
-      el("topTitle").textContent = state.dir === "SDEK" ? "СДЭК · Москва" : "Эконом · Амстердам";
+      el("topMark").classList.toggle("np", state.dir === "NP");
+      el("topTitle").textContent = ({ SDEK: "СДЭК · Москва", BER: "Эконом · Амстердам",
+                                      NP: "Новая почта · Украина" })[state.dir];
       el("topSub").textContent = "1 декабря";
       el("palN").textContent = state.pallets;
       show("s2");
@@ -768,7 +787,35 @@
     if (tg && typeof tg.sendData === "function") {
       el("done").disabled = true;
       el("done").textContent = "Отправляю…";
-      tg.sendData(JSON.stringify(sobrat()));
+
+      var dannye = sobrat();
+      try { tg.sendData(JSON.stringify(dannye)); } catch (e) {}
+
+      /* ЗАПАСНОЙ ПУТЬ. sendData работает ТОЛЬКО когда форму открыли клавиатурной
+         кнопкой в личке; открыли иначе — приложение молча зависает на «Отправляю…»,
+         и человек стоит над паллетами впустую (11.12.2026, Алексей, два раза ночью).
+         Поэтому ждём три секунды: не закрылось — значит не ушло, и показываем
+         цифры строкой, которую можно просто переслать Коле сообщением. */
+      setTimeout(function () {
+        var stroka = (dannye.napravlenie || "") + " паллеты: " +
+          dannye.pallety.map(function (p) { return p.kg + "/" + p.inch; }).join(", ") +
+          (dannye.begi && dannye.begi.length
+            ? "; бэги: " + dannye.begi.map(function (b) {
+                return b.kg + "/" + b.d + "x" + b.sh + "x" + b.v; }).join(", ")
+            : "");
+
+        el("done").textContent = "Не ушло — скопируйте и пришлите сообщением";
+        el("done").disabled = false;
+
+        var pole = document.createElement("textarea");
+        pole.value = stroka;
+        pole.style.cssText = "width:100%;min-height:88px;margin-top:10px;font:inherit;padding:8px";
+        pole.readOnly = true;
+        el("done").parentNode.appendChild(pole);
+        pole.focus();
+        pole.select();
+      }, 3000);
+
       return;
     }
 
