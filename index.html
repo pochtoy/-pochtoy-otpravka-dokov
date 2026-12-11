@@ -791,43 +791,64 @@
       var dannye = sobrat();
       try { tg.sendData(JSON.stringify(dannye)); } catch (e) {}
 
-      /* ЗАПАСНОЙ ПУТЬ — ОДНИМ НАЖАТИЕМ, без переписывания цифр руками.
+      /* ДАННЫЕ ДОЛЖНЫ ДОЛЕТЕТЬ ЛЮБЫМ ПУТЁМ (11.12.2026).
          sendData работает только когда форму открыли клавиатурной кнопкой в личке;
-         открыли иначе — приложение молча виснет на «Отправляю…» (11.12.2026, Алексей,
-         два раза ночью). Тогда через три секунды показываем кнопку «Отправить Коле»:
-         она открывает чат с ботом и передаёт цифры прямо в команду запуска.
-         Человеку — одно нажатие, никакого копирования. */
+         открыли иначе — вызов молча проваливается и форма виснет на «Отправляю…».
+         Поэтому ждём полторы секунды и, если приложение не закрылось, показываем
+         кнопку «Отправить Коле»: она открывает чат с ботом и передаёт цифры прямо
+         в команду запуска. Человеку — одно нажатие, переписывать нечего.
+
+         Цифры пакуем в 36-ричную запись: вес — три знака, высота — два, без
+         разделителей. Паллета занимает пять знаков вместо восьми, и в отведённые
+         телеграмом 64 знака влезает десяток паллет. Не влезло — шлём двумя
+         кнопками, Коля склеит части сам. */
       setTimeout(function () {
-        var kod = (dannye.napravlenie || "X").charAt(0) +
-          dannye.pallety.map(function (p) {
-            return Math.round(p.kg) + "x" + Math.round(p.inch); }).join("-");
+        var v36 = function (chislo, znakov) {
+          var s = Math.max(0, Math.round(chislo || 0)).toString(36);
+          while (s.length < znakov) { s = "0" + s; }
+          return s.slice(-znakov);
+        };
+
+        var kusok = (dannye.napravlenie || "X").charAt(0) +
+          dannye.pallety.map(function (p) { return v36(p.kg, 3) + v36(p.inch, 2); }).join("");
 
         if (dannye.begi && dannye.begi.length) {
-          kod += "_" + dannye.begi.map(function (b) {
-            return Math.round(b.kg) + "x" + Math.round(b.d) + "x" +
-                   Math.round(b.sh) + "x" + Math.round(b.v); }).join("-");
+          kusok += "B" + dannye.begi.map(function (b) {
+            return v36(b.kg, 3) + v36(b.d, 2) + v36(b.sh, 2) + v36(b.v, 2); }).join("");
         }
+
+        /* 64 знака — потолок телеграма на команду запуска; «L» и номер части тоже считаются */
+        var chasti = [];
+        var predel = 56;
+        for (var i = 0; i < kusok.length; i += predel) { chasti.push(kusok.slice(i, i + predel)); }
 
         el("done").style.display = "none";
 
-        var knopka = document.createElement("button");
-        knopka.className = el("done").className;
-        knopka.textContent = "Отправить Коле";
-        knopka.style.marginTop = "10px";
-        knopka.addEventListener("click", function () {
-          var ssylka = "https://t.me/pochtoy_otpravka_bot?start=L" + kod;
-          if (tg && typeof tg.openTelegramLink === "function") { tg.openTelegramLink(ssylka); }
-          else { window.location.href = ssylka; }
-          if (tg && typeof tg.close === "function") { setTimeout(function () { tg.close(); }, 600); }
-        });
-
         var podskazka = document.createElement("div");
-        podskazka.textContent = "Телеграм не принял лист напрямую — нажмите кнопку, цифры уйдут Коле.";
+        podskazka.textContent = chasti.length > 1
+          ? "Телеграм не принял лист напрямую — нажмите обе кнопки по очереди, цифры уйдут Коле."
+          : "Телеграм не принял лист напрямую — нажмите кнопку, цифры уйдут Коле.";
         podskazka.style.cssText = "margin-top:10px;font-size:14px;color:var(--muted,#5A6775)";
-
         el("done").parentNode.appendChild(podskazka);
-        el("done").parentNode.appendChild(knopka);
-      }, 3000);
+
+        chasti.forEach(function (chast, nomer) {
+          var knopka = document.createElement("button");
+          knopka.className = el("done").className;
+          knopka.textContent = chasti.length > 1
+            ? "Отправить Коле — часть " + (nomer + 1) + " из " + chasti.length
+            : "Отправить Коле";
+          knopka.style.marginTop = "10px";
+          knopka.addEventListener("click", function () {
+            var metka = chasti.length > 1 ? "L" + (nomer + 1) + "x" + chasti.length : "L";
+            var ssylka = "https://t.me/pochtoy_otpravka_bot?start=" + metka + chast;
+            if (tg && typeof tg.openTelegramLink === "function") { tg.openTelegramLink(ssylka); }
+            else { window.location.href = ssylka; }
+            knopka.textContent = "Отправлено ✓";
+            knopka.disabled = true;
+          });
+          el("done").parentNode.appendChild(knopka);
+        });
+      }, 1500);
 
       return;
     }
