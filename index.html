@@ -791,29 +791,42 @@
       var dannye = sobrat();
       try { tg.sendData(JSON.stringify(dannye)); } catch (e) {}
 
-      /* ЗАПАСНОЙ ПУТЬ. sendData работает ТОЛЬКО когда форму открыли клавиатурной
-         кнопкой в личке; открыли иначе — приложение молча зависает на «Отправляю…»,
-         и человек стоит над паллетами впустую (11.12.2026, Алексей, два раза ночью).
-         Поэтому ждём три секунды: не закрылось — значит не ушло, и показываем
-         цифры строкой, которую можно просто переслать Коле сообщением. */
+      /* ЗАПАСНОЙ ПУТЬ — ОДНИМ НАЖАТИЕМ, без переписывания цифр руками.
+         sendData работает только когда форму открыли клавиатурной кнопкой в личке;
+         открыли иначе — приложение молча виснет на «Отправляю…» (11.12.2026, Алексей,
+         два раза ночью). Тогда через три секунды показываем кнопку «Отправить Коле»:
+         она открывает чат с ботом и передаёт цифры прямо в команду запуска.
+         Человеку — одно нажатие, никакого копирования. */
       setTimeout(function () {
-        var stroka = (dannye.napravlenie || "") + " паллеты: " +
-          dannye.pallety.map(function (p) { return p.kg + "/" + p.inch; }).join(", ") +
-          (dannye.begi && dannye.begi.length
-            ? "; бэги: " + dannye.begi.map(function (b) {
-                return b.kg + "/" + b.d + "x" + b.sh + "x" + b.v; }).join(", ")
-            : "");
+        var kod = (dannye.napravlenie || "X").charAt(0) +
+          dannye.pallety.map(function (p) {
+            return Math.round(p.kg) + "x" + Math.round(p.inch); }).join("-");
 
-        el("done").textContent = "Не ушло — скопируйте и пришлите сообщением";
-        el("done").disabled = false;
+        if (dannye.begi && dannye.begi.length) {
+          kod += "_" + dannye.begi.map(function (b) {
+            return Math.round(b.kg) + "x" + Math.round(b.d) + "x" +
+                   Math.round(b.sh) + "x" + Math.round(b.v); }).join("-");
+        }
 
-        var pole = document.createElement("textarea");
-        pole.value = stroka;
-        pole.style.cssText = "width:100%;min-height:88px;margin-top:10px;font:inherit;padding:8px";
-        pole.readOnly = true;
-        el("done").parentNode.appendChild(pole);
-        pole.focus();
-        pole.select();
+        el("done").style.display = "none";
+
+        var knopka = document.createElement("button");
+        knopka.className = el("done").className;
+        knopka.textContent = "Отправить Коле";
+        knopka.style.marginTop = "10px";
+        knopka.addEventListener("click", function () {
+          var ssylka = "https://t.me/pochtoy_otpravka_bot?start=L" + kod;
+          if (tg && typeof tg.openTelegramLink === "function") { tg.openTelegramLink(ssylka); }
+          else { window.location.href = ssylka; }
+          if (tg && typeof tg.close === "function") { setTimeout(function () { tg.close(); }, 600); }
+        });
+
+        var podskazka = document.createElement("div");
+        podskazka.textContent = "Телеграм не принял лист напрямую — нажмите кнопку, цифры уйдут Коле.";
+        podskazka.style.cssText = "margin-top:10px;font-size:14px;color:var(--muted,#5A6775)";
+
+        el("done").parentNode.appendChild(podskazka);
+        el("done").parentNode.appendChild(knopka);
       }, 3000);
 
       return;
